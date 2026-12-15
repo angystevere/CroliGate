@@ -1,0 +1,32 @@
+{
+  "name": "croligate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CroliGate：启动 Croli、获取免费池令牌与 API 地址、OpenAI 兼容转发、模型用量统计、Magpie 接入",
+  "author": "angy76306-cmyk",
+  "contributors": [
+    {
+      "name": "angy76306-cmyk",
+      "email": "angy76306-cmyk@users.noreply.github.com"
+    }
+  ],
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "service:install": "node scripts/service.mjs install",
+    "service:start": "node scripts/service.mjs start",
+    "service:stop": "node scripts/service.mjs stop",
+    "service:status": "node scripts/service.mjs status",
+    "service:uninstall": "node scripts/service.mjs uninstall",
+    "magpie:status": "node scripts/magpie-status.mjs",
+    "magpie:connect": "node scripts/magpie-connect.mjs",
+    "panel:password": "node scripts/panel-password.mjs"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "license": "MIT"
+}

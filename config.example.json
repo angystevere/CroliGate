@@ -1,0 +1,43 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 7866,
+    "public_base_url": "",
+    "max_body_bytes": 33554432,
+    "strip_codex_preamble": false,
+    "sse_ping_ms": 15000,
+    "request_timeout_ms": 600000
+  },
+  "api_key": "sk-croli-请首次启动时自动生成",
+  "panel": {
+    "password": "",
+    "session_secret": "",
+    "session_hours": 168
+  },
+  "osview": {
+    "dir": "",
+    "event_file": "",
+    "dll": "",
+    "injector": ""
+  },
+  "croli": {
+    "start_cmd": "",
+    "croli_exe": "D:\\app\\Croli\\Croli.exe",
+    "data_dir": "C:\\Users\\<你>\\AppData\\Roaming\\Croli",
+    "start_timeout_ms": 120000,
+    "auth_retries": 2,
+    "probe_timeout_ms": 20000,
+    "reuse_cache": false,
+    "auto_recover": true,
+    "recover_after_failures": 2
+  },
+  "magpie": {
+    "cli": "D:\\app\\magpie\\magpie.com",
+    "provider_id": "croli-local",
+    "auto_connect": false
+  },
+  "usage": {
+    "retain_days": 180,
+    "recent": 300
+  }
+}

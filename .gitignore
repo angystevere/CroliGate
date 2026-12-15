@@ -1,0 +1,13 @@
+node_modules/
+data/
+config.json
+config.local.json
+osview/*.dll
+osview/*.exe
+osview/*.obj
+osview/*.lib
+osview/*.exp
+*.log
+*.tmp
+.env
+.DS_Store
