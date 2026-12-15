@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CroliGate</title>
+<link rel="stylesheet" href="/panel/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="dot bad" id="statusDot"></span>
+    <b>CroliGate</b>
+    <span class="pill" id="versionPill">v-</span>
+    <span class="muted" id="uptimeText">运行 -</span>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="面板页签">
+    <button class="tab active" data-tab="overview" role="tab" aria-selected="true">概览</button>
+    <button class="tab" data-tab="usage" role="tab" aria-selected="false">模型用量</button>
+    <button class="tab" data-tab="magpie" role="tab" aria-selected="false">接入 Magpie</button>
+    <button class="tab" data-tab="osview" role="tab" aria-selected="false">Croli 观察</button>
+    <button class="tab" data-tab="logs" role="tab" aria-selected="false">日志</button>
+  </nav>
+  <div class="top-right">
+    <span class="base mono" id="baseUrl">-</span>
+    <label class="switch"><input type="checkbox" id="autoRefresh" checked> 自动刷新</label>
+    <button class="btn ghost small" id="themeBtn">明暗</button>
+    <button class="btn ghost small" id="logoutBtn">退出</button>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 概览 ================= -->
+  <section class="page active" id="page-overview">
+    <div class="hero card">
+      <div class="hero-left">
+        <div class="hero-title"><span class="dot bad" id="heroDot"></span><h1 id="heroTitle">连接中…</h1></div>
+        <div class="hero-sub" id="heroSub">正在读取 Croli 与网关状态</div>
+        <div class="hero-actions">
+          <button class="btn primary" id="btnRefreshToken">刷新 Croli 令牌</button>
+          <button class="btn danger" id="btnRestartCroli">重启 Croli</button>
+          <button class="btn" id="btnCheckUpstream">检测上游</button>
+          <button class="btn ghost" id="btnCopyKey">复制网关 Key</button>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="meta-row"><span>上游地址</span><code id="upBase">-</code></div>
+        <div class="meta-row"><span>上游 Key</span><code id="upKey">-</code></div>
+        <div class="meta-row"><span>模型数量</span><b id="upModels">-</b></div>
+        <div class="meta-row"><span>最近检测</span><b id="upCheck">-</b></div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="klabel">今日请求</div><div class="kvalue" id="kpiReq">-</div><div class="ksub" id="kpiReqSub">-</div></div>
+      <div class="kpi"><div class="klabel">今日 Token</div><div class="kvalue" id="kpiTok">-</div><div class="ksub" id="kpiTokSub">-</div></div>
+      <div class="kpi"><div class="klabel">成功率</div><div class="kvalue" id="kpiRate">-</div><div class="ksub" id="kpiRateSub">-</div></div>
+      <div class="kpi"><div class="klabel">平均延迟</div><div class="kvalue" id="kpiMs">-</div><div class="ksub" id="kpiMsSub">-</div></div>
+      <div class="kpi"><div class="klabel">缓存命中</div><div class="kvalue" id="kpiCache">-</div><div class="ksub" id="kpiCacheSub">-</div></div>
+      <div class="kpi"><div class="klabel">累计请求</div><div class="kvalue" id="kpiAll">-</div><div class="ksub" id="kpiAllSub">-</div></div>
+    </div>
+
+    <div class="cols">
+      <div class="card col-6">
+        <div class="cardhead"><h2>启动流程</h2><span class="grow"></span><span class="muted">start-all.cmd → 令牌 → 网关</span></div>
+        <div class="timeline" id="startupTimeline"><div class="muted pad">加载中…</div></div>
+      </div>
+      <div class="card col-6">
+        <div class="cardhead"><h2>运行信息</h2></div>
+        <div class="info-grid" id="runtimeInfo"><div class="muted pad">加载中…</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead"><h2>最近调用</h2><span class="grow"></span><span class="muted" id="recentMeta">-</span></div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>时间</th><th>模型</th><th>状态</th><th>输入</th><th>输出</th><th>缓存</th><th>耗时</th><th>客户端</th></tr></thead>
+          <tbody id="recentBody"><tr><td colspan="8" class="muted pad">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 用量 ================= -->
+  <section class="page" id="page-usage">
+    <div class="toolbar">
+      <label class="muted">统计窗口</label>
+      <select class="inp" id="usageDays">
+        <option value="7" selected>最近 7 天</option>
+        <option value="14">最近 14 天</option>
+        <option value="30">最近 30 天</option>
+        <option value="90">最近 90 天</option>
+      </select>
+      <button class="btn" id="btnReloadUsage">刷新</button>
+      <span class="grow"></span>
+      <a class="btn ghost small" id="btnExportJson" href="/panel/api/usage/export?format=json">导出 JSON</a>
+      <a class="btn ghost small" id="btnExportCsv" href="/panel/api/usage/export?format=csv">导出 CSV</a>
+    </div>
+
+    <div class="kpis" id="usageKpis">
+      <div class="kpi"><div class="klabel">请求数</div><div class="kvalue" id="uReq">-</div><div class="ksub" id="uReqSub">-</div></div>
+      <div class="kpi"><div class="klabel">输入 Token</div><div class="kvalue" id="uIn">-</div><div class="ksub" id="uInSub">-</div></div>
+      <div class="kpi"><div class="klabel">输出 Token</div><div class="kvalue" id="uOut">-</div><div class="ksub" id="uOutSub">-</div></div>
+      <div class="kpi"><div class="klabel">缓存命中</div><div class="kvalue" id="uCache">-</div><div class="ksub" id="uCacheSub">-</div></div>
+      <div class="kpi"><div class="klabel">平均延迟</div><div class="kvalue" id="uMs">-</div><div class="ksub" id="uMsSub">-</div></div>
+      <div class="kpi"><div class="klabel">平均首字</div><div class="kvalue" id="uTtft">-</div><div class="ksub" id="uTtftSub">-</div></div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead"><h2>每日请求</h2><span class="grow"></span><span class="muted" id="chartMeta">-</span></div>
+      <div class="chart" id="dayChart"><div class="muted pad">加载中…</div></div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead"><h2>按天</h2></div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>日期</th><th>请求</th><th>成功</th><th>失败</th><th>输入</th><th>输出</th><th>缓存</th><th>缓存率</th><th>平均延迟</th></tr></thead>
+          <tbody id="usageDaysBody"><tr><td colspan="9" class="muted pad">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead"><h2>按模型</h2></div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>模型</th><th>请求</th><th>输入</th><th>输出</th><th>缓存</th><th>缓存率</th><th>平均延迟</th><th>占比</th></tr></thead>
+          <tbody id="usageModelsBody"><tr><td colspan="8" class="muted pad">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead"><h2>最近请求</h2><span class="grow"></span><span class="muted">只记录模型与 token，不保存对话正文</span></div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>时间</th><th>模型</th><th>状态</th><th>输入</th><th>输出</th><th>缓存</th><th>耗时</th><th>首字</th><th>客户端</th><th>来源</th></tr></thead>
+          <tbody id="usageRecentBody"><tr><td colspan="10" class="muted pad">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Magpie ================= -->
+  <section class="page" id="page-magpie">
+    <div class="card">
+      <div class="cardhead"><h2>Magpie 接入状态</h2><span class="grow"></span><span class="badge" id="magpieBadge">读取中</span></div>
+      <div class="magpie-grid">
+        <div>
+          <div class="field"><span>供应商 ID</span><code id="magpieProviderId">-</code></div>
+          <div class="field"><span>网关地址</span><code id="magpieBase">-</code></div>
+          <div class="field"><span>网关 Key</span><code id="magpieKey">-</code></div>
+          <div class="field"><span>已接入模型</span><div class="chips" id="magpieModels">-</div></div>
+          <div class="hero-actions">
+            <button class="btn primary" id="btnMagpieConnect">一键接入 / 更新</button>
+            <button class="btn danger" id="btnMagpieDisconnect">从 Magpie 移除</button>
+            <button class="btn ghost" id="btnCopyMagpieCmd">复制命令</button>
+          </div>
+        </div>
+        <div class="magpie-help">
+          <h3>它是怎么工作的</h3>
+          <p>本网关会把 Croli 本地接口包装成 OpenAI 兼容的 <code>/v1</code>。Magpie 的「自定义供应商」只需要一个 base URL + API Key，就能把这里的模型当成上游。</p>
+          <p>点击「一键接入」会调用本机 <code>magpie</code> CLI，把当前网关注册为供应商 <code id="magpieIdInline">croli-local</code>。之后在 Magpie 里给 agent 选模型即可。</p>
+          <p class="muted">不写入 Magpie 时，也可以手动执行下面的命令。命令中包含网关 Key，请勿发给别人。</p>
+          <pre class="code" id="magpieCommand">-</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead"><h2>可选模型</h2><span class="grow"></span><span class="muted" id="magpieModelMeta">-</span></div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>模型 ID</th><th>上游类型</th><th>上下文</th><th>最大输出</th></tr></thead>
+          <tbody id="magpieModelTable"><tr><td colspan="4" class="muted pad">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Croli 观察 ================= -->
+  <section class="page" id="page-osview">
+    <div class="toolbar">
+      <span class="badge" id="osviewBadge">检查中</span>
+      <span class="muted">Croli _osview · 内嵌于管理网关 · 统一登录鉴权</span>
+      <span class="grow"></span>
+      <button class="btn primary" id="btnStartCroli">执行 start-all.cmd</button>
+      <button class="btn" id="btnReloadOsview">刷新</button>
+      <a class="btn ghost small" href="/osview/" target="_blank">新窗口打开</a>
+    </div>
+    <div class="card iframecard">
+      <iframe id="osviewFrame" title="Croli 设备指纹观察" src="/osview/"></iframe>
+    </div>
+  </section>
+
+  <!-- ================= 日志 ================= -->
+  <section class="page" id="page-logs">
+    <div class="toolbar">
+      <select class="inp" id="logChannel"><option value="">全部频道</option></select>
+      <select class="inp" id="logLevel">
+        <option value="">全部级别</option>
+        <option value="info">info</option>
+        <option value="warn">warn</option>
+        <option value="error">error</option>
+      </select>
+      <button class="btn" id="btnReloadLogs">刷新</button>
+      <label class="switch"><input type="checkbox" id="logFollow" checked> 跟随最新</label>
+      <span class="grow"></span>
+      <span class="muted" id="logMeta">-</span>
+    </div>
+    <div class="card logcard">
+      <div class="loglist" id="logList"><div class="muted pad">加载中…</div></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/panel/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>设备指纹 · OS 层观察</title>
+<style>
+:root{--bg:#0b0e14;--panel:#131824;--panel2:#1b2232;--line:#252d3f;--fg:#e6e9f2;--dim:#98a2b8;--acc:#5b7cfa;--ok:#3ddc97;--warn:#f5b544;--err:#f0655f;--mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:radial-gradient(900px 420px at 20% -10%,rgba(91,124,250,.16),transparent 60%),var(--bg);color:var(--fg);font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel) 82%,transparent);backdrop-filter:blur(10px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(61,220,151,.12);flex:0 0 auto}
+h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px;white-space:nowrap}
+.sub{color:var(--dim);font-size:11.5px;white-space:nowrap}
+.stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:4px}
+.pill{font:11px/1.7 var(--mono);padding:1px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--acc);white-space:nowrap}
+.pill.g{color:var(--ok);border-color:rgba(61,220,151,.25);background:rgba(61,220,151,.08)}
+.pill.w{color:var(--warn);border-color:rgba(245,181,68,.25);background:rgba(245,181,68,.08)}
+.pill.b{color:#79c0ff;border-color:rgba(121,192,255,.25);background:rgba(121,192,255,.08)}
+.spacer{flex:1}
+.actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font:12px/1.3 inherit;cursor:pointer;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--acc);background:#202a3d}
+button.pri{background:rgba(91,124,250,.16);border-color:rgba(91,124,250,.55);color:#cdd8ff}
+button.pri:hover{background:rgba(91,124,250,.25)}
+button.danger{color:var(--err);border-color:rgba(240,101,95,.35)}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:14px;padding:14px 18px 18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 14px;box-shadow:0 8px 24px rgba(0,0,0,.18);min-width:0}
+.card h2{font-size:11.5px;margin:0 0 10px;color:var(--dim);font-weight:550;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.card h2:after{content:"";height:1px;background:var(--line);flex:1}
+.kv{display:grid;grid-template-columns:88px minmax(0,1fr);gap:5px 10px;font:12px/1.65 var(--mono)}
+.kv .k{color:var(--dim)}
+.kv .v{word-break:break-all;min-width:0}
+.copy{cursor:pointer;color:var(--acc);font-size:11px;margin-left:6px;opacity:.65;user-select:none}
+.copy:hover{opacity:1;text-decoration:underline}
+table{width:100%;border-collapse:separate;border-spacing:0;font:12px/1.5 var(--mono)}
+th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;background:var(--panel);border-bottom:1px solid var(--line);padding:7px 9px;position:sticky;top:0;z-index:2;white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid #1c2432;vertical-align:top}
+tbody tr:hover td{background:rgba(91,124,250,.08)}
+tr.hit td{background:rgba(61,220,151,.07)}
+tr.smb td{background:rgba(245,181,68,.06)}
+tr.att td{color:var(--dim)}
+tr.sp td{background:rgba(121,192,255,.07)}
+tr.sp .val{color:#79c0ff}
+.t{color:var(--dim);white-space:nowrap}
+.fn{color:#a9c1ff;white-space:nowrap}
+.val{word-break:break-all}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+pre.small{font:11px/1.65 var(--mono);color:var(--dim);white-space:pre-wrap;margin:8px 0 0}
+.scroll{max-height:calc(100vh - 205px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+.scroll::-webkit-scrollbar{width:9px;height:9px}.scroll::-webkit-scrollbar-thumb{background:#2a3448;border-radius:9px}.scroll::-webkit-scrollbar-track{background:transparent}
+.empty{color:var(--dim);padding:22px;text-align:center}
+#banner{margin:12px 18px 0;padding:10px 14px;border:1px solid rgba(61,220,151,.35);background:rgba(61,220,151,.08);border-radius:9px;font:12px/1.65 var(--mono);display:none}
+#hooked{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+@media (max-width:980px){main{grid-template-columns:1fr}.scroll{max-height:55vh}.sub{display:none}}
+</style></head>
+<body>
+<header>
+  <div class="brand"><span class="brand-dot"></span><h1>Croli 设备指纹观察</h1><span class="sub">OS 层 hook 记录</span></div>
+  <div class="stats">
+    <span class="pill g">管理网关内嵌</span>
+    <span class="pill" id="pPids">hook 进程 0</span>
+    <span class="pill" id="pCnt">事件 0</span>
+    <span class="pill g" id="pLive">刷新中 2s</span>
+    <span class="pill b" id="pSpoof">已改写 0</span>
+  </div>
+  <span class="spacer"></span>
+  <div class="actions">
+    <button class="pri" onclick="doInject('croli-server.exe')">注入 croli-server.exe</button>
+    <button onclick="doInject('Croli.exe')">注入 Croli.exe</button>
+    <button class="danger" onclick="doClear()">清空</button>
+    <a href="/osview/api/export"><button>导出</button></a>
+  </div>
+</header>
+<div id="banner" style="margin:12px 18px 0;padding:10px 14px;border:1px solid #1f6f43;background:#0f2418;border-radius:8px;font:13px/1.6 ui-monospace,Consolas,monospace;display:none"></div>
+<main>
+  <div>
+    <div class="card">
+      <h2>本机 OS 真值</h2>
+      <div class="kv" id="truth"><span class="k">加载中</span><span class="v"></span></div>
+      <pre class="small" id="hashNote"></pre>
+      <div id="hooked" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>说明</h2>
+      <pre class="small">hook 注入后，目标进程每次调用这些 OS 接口都会被记录：
+RegQueryValueExW      ← MachineGuid（machineHash 的唯一输入）
+GetSystemFirmwareTable ← SMBIOS：主板/BIOS/整机型号
+GetSystemInfo          ← 处理器数量/架构
+GetComputerNameExW     ← 计算机名
+GetVolumeInformationW  ← 卷序列号</pre>
+    </div>
+  </div>
+  <div class="card">
+    <h2>实时记录</h2>
+    <div class="scroll"><table>
+      <thead><tr><th style="width:78px">时间</th><th style="width:56px">PID</th><th style="width:170px">函数</th><th>目标</th><th>值</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">等待事件…</td></tr></tbody>
+    </table></div>
+  </div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let last=0;
+function cp(v){navigator.clipboard&&navigator.clipboard.writeText(v);}
+function rowHtml(r){
+  if(r.spoof) r.spoofed=true;
+  const cls = r.spoof ? 'sp' : r.fn==='attach' ? 'att' : (r.fn==='RegQueryValueExW'&&/MachineGuid|SystemProductName|SystemManufacturer|BIOSVersion|BaseBoard/i.test(r.name||'')?'hit':(r.fn==='GetSystemFirmwareTable'?'smb':''));
+  if(r.fn==='child') r.fn='child';
+  let target='', val='';
+  if(r.fn==='RegQueryValueExW'){ target=(r.key||'')+(r.name?' \\ '+r.name:''); val=r.value!==undefined?r.value:(r.hex||''); }
+  else if(r.fn==='GetSystemFirmwareTable'){ target='provider '+(r.provider||'')+' · '+r.returned+'B'; val=r.strings||''; }
+  else if(r.fn==='GetSystemInfo'||r.fn==='GetNativeSystemInfo'){ target='SYSTEM_INFO'; val='processors='+r.processors+' arch='+r.arch+' page='+r.pageSize; }
+  else if(r.fn==='GetComputerNameExW'){ target='fmt '+r.fmt; val=r.value||''; }
+  else if(r.fn==='GetVolumeInformationW'){ target=r.root||''; val='serial='+(r.serial!==undefined?'0x'+Number(r.serial).toString(16):'')+' fs='+(r.fs||''); }
+  else { target=r.exe||''; val='hook attached'; }
+  return '<tr class="'+cls+'"><td class="t">'+esc((r.t||'').slice(11,19))+'</td><td>'+r.pid+'</td><td class="fn">'+esc(r.fn)+'</td><td class="val">'+esc(target)+'</td><td class="val">'+esc(val)+'</td></tr>';
+}
+async function load(){
+  try{
+    const d=await (await fetch('/osview/api/os-events?limit=400')).json();
+    $('#rows').innerHTML = d.records.length? d.records.map(rowHtml).join('') : '<tr><td colspan="5" class="empty">等待事件…（先注入，再让 Croli 触发一次注册）</td></tr>';
+    $('#pCnt').textContent='事件 '+d.records.length;
+    $('#pPids').textContent='hook 进程 '+d.pids.length;
+    const sp = d.records.filter(r=>r.spoof).length;
+    $('#pSpoof').textContent='已改写 '+sp;
+    $('#pSpoof').className='pill b'+(sp?'':'') ;
+    const b=$('#banner');
+    if(d.derived){ b.style.display='block'; b.innerHTML='<span style="color:var(--ok)">● 已抓到设备指纹读取</span> &nbsp; MachineGuid = <b>'+esc(d.derived.machineGuid)+'</b> &nbsp;→&nbsp; machineHash = <b>'+esc(d.derived.machineHash)+'</b> &nbsp; 主板 = <b>'+esc(d.derived.product||'-')+'</b> &nbsp;<span class="t">'+esc((d.derived.at||'').slice(11,19))+' pid '+d.derived.pid+'</span>'; }
+    else { b.style.display='block'; b.style.background='#241a10'; b.style.borderColor='#7a5a1f'; b.innerHTML='<span style="color:var(--warn)">● 还没抓到 MachineGuid 读取</span> —— 让 Croli 重开一次（会走 free-device 注册），或点右上角注入按钮'; }
+    $('#hooked').innerHTML = d.derived ? ('<div class="kv"><span class="k">hook 读到</span><span class="v"><b style="color:var(--ok)">'+esc(d.derived.machineGuid)+'</b> <span class="t">'+(d.derived.at||'').slice(11,19)+' pid '+d.derived.pid+'</span></span><span class="k">machineHash</span><span class="v">'+esc(d.derived.machineHash)+'<span class="copy" onclick="cp(this.dataset.v)" data-v="'+esc(d.derived.machineHash)+'">复制</span></span>'+(d.derived.product?'<span class="k">主板</span><span class="v">'+esc(d.derived.product)+'</span>':'')+'</div>') : '<div class="t">还没有抓到 MachineGuid 读取</div>';
+    $('#pPids').className='pill '+(d.pids.length?'g':'');
+  }catch(e){ $('#pLive').textContent='连接中断'; $('#pLive').className='pill w'; }
+}
+async function loadTruth(refresh){
+  const t=await (await fetch('/osview/api/os-truth'+(refresh?'?refresh=1':''))).json();
+  if(!t.ok){ $('#truth').innerHTML='<span class="k">读取失败</span><span class="v"></span>'; return; }
+  const rows=[['MachineGuid',t.MachineGuid],['machineHash',t.machineHash],['主板',t.BoardManufacturer+' / '+t.BoardProduct],['主板序列',t.BoardSerial],['BIOS',t.BiosVersion],['整机',t.SystemManufacturer+' / '+t.SystemModel],['CPU',t.Cpu+' ×'+t.CpuCores],['主机名',t.ComputerName]];
+  $('#truth').innerHTML=rows.map(([k,v])=>'<span class="k">'+esc(k)+'</span><span class="v">'+esc(v)+'<span class="copy" onclick="cp(this.dataset.v)" data-v="'+esc(v)+'">复制</span></span>').join('');
+  $('#hashNote').textContent='machineHash = sha256("croli-machine\\n" + MachineGuid)';
+}
+async function doInject(target){
+  const r=await (await fetch('/osview/api/inject',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target})})).json();
+  alert((r.ok?'注入成功\\n':'注入失败\\n')+(r.out||r.err||''));
+  load();
+}
+async function doClear(){ await fetch('/osview/api/clear',{method:'POST'}); load(); }
+loadTruth();load();setInterval(load,2000);setInterval(()=>loadTruth(false),10000);
+</script>
+</body></html>
